@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HySCAV // Adaptive Pipeline Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="workbench">
+    <!-- ZONE 1: TOP CONTROL BAR (56px) -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="status-led" id="globalLed" data-state="idle"></span>
+        <span class="brand-title">HySCAV <span class="slash">//</span> Adaptive Pipeline Simulator</span>
+        <span class="stage-pill mono" id="stagePill">IDLE 0/6</span>
+      </div>
+
+      <nav class="preset-bar" aria-label="Contract Presets">
+        <button class="preset-btn active" data-preset="professor" title="Shortcut: 1">
+          <span class="kbd mono">1</span>
+          <span class="sev-dot high"></span>
+          <span class="preset-name mono">ProfessorDemo.sol</span>
+          <span class="tier-tag high mono">HIGH</span>
+        </button>
+        <button class="preset-btn" data-preset="vault" title="Shortcut: 2">
+          <span class="kbd mono">2</span>
+          <span class="sev-dot high"></span>
+          <span class="preset-name mono">Vault.sol</span>
+          <span class="tier-tag high mono">HIGH</span>
+        </button>
+        <button class="preset-btn" data-preset="txorigin" title="Shortcut: 3">
+          <span class="kbd mono">3</span>
+          <span class="sev-dot medium"></span>
+          <span class="preset-name mono">TxOriginTest.sol</span>
+          <span class="tier-tag medium mono">MED</span>
+        </button>
+        <button class="preset-btn" data-preset="safetoken" title="Shortcut: 4">
+          <span class="kbd mono">4</span>
+          <span class="sev-dot low"></span>
+          <span class="preset-name mono">SafeToken.sol</span>
+          <span class="tier-tag low mono">LOW</span>
+        </button>
+      </nav>
+
+      <div class="controls-bar">
+        <div class="btn-group">
+          <button class="ctrl-btn primary" id="btnRun" title="Play (Space)">RUN</button>
+          <button class="ctrl-btn" id="btnStep" title="Next Stage (Right Arrow)">STEP</button>
+          <button class="ctrl-btn" id="btnPause" title="Pause (Space)" disabled>PAUSE</button>
+          <button class="ctrl-btn" id="btnReset" title="Reset (R)">RESET</button>
+        </div>
+        <button class="ctrl-btn mono" id="btnSpeed" title="Toggle Speed">1x</button>
+        <button class="ctrl-btn toggle-btn" id="btnCompare" aria-pressed="false">
+          <span class="toggle-indicator"></span>
+          <span>Compare vs. Brute-Force</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN WORKBENCH BODY -->
+    <main class="cockpit">
+      <!-- LEFT 60%: SCHEMATIC + TELEMETRY STRIP -->
+      <section class="left-zone">
+        <!-- ZONE 2: LIVE ADAPTIVE PIPELINE SCHEMATIC -->
+        <div class="schematic-panel">
+          <div class="panel-header">
+            <span class="panel-title">ADAPTIVE EXECUTION SCHEMATIC</span>
+            <span class="panel-meta mono" id="schematicStatus">CLICK NODE TO INSPECT PAYLOAD</span>
+          </div>
+
+          <div class="schematic-stage" id="schematicStage">
+            <!-- ORTHOGONAL PCB TRACE SVG -->
+            <svg class="trace-svg" id="traceSvg" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <marker id="arrow-idle" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 7 4 L 0 7 z" fill="#B8B4AA" />
+                </marker>
+                <marker id="arrow-active" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 7 4 L 0 7 z" fill="#1D4ED8" />
+                </marker>
+                <marker id="arrow-low" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 7 4 L 0 7 z" fill="#15803D" />
+                </marker>
+                <marker id="arrow-high" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 7 4 L 0 7 z" fill="#DC2626" />
+                </marker>
+              </defs>
+
+              <!-- Base Schematic Traces -->
+              <path id="trace-1-2" class="trace-line" d="M 235 112 L 268 112" vector-effect="non-scaling-stroke" marker-end="url(#arrow-idle)" />
+              <path id="trace-2-3" class="trace-line" d="M 490 112 L 523 112" vector-effect="non-scaling-stroke" marker-end="url(#arrow-idle)" />
+              <path id="trace-3-4" class="trace-line" d="M 735 112 L 768 112" vector-effect="non-scaling-stroke" marker-end="url(#arrow-idle)" />
+
+              <!-- Router to Mythril -->
+              <path id="trace-4-5a" class="trace-line" d="M 820 195 L 820 238 L 180 238 L 180 278" vector-effect="non-scaling-stroke" marker-end="url(#arrow-idle)" />
+              <!-- Router to Echidna -->
+              <path id="trace-4-5b" class="trace-line" d="M 820 195 L 820 238 L 530 238 L 530 278" vector-effect="non-scaling-stroke" marker-end="url(#arrow-idle)" />
+              <!-- Router Bypass Direct to Merger -->
+              <path id="trace-4-6" class="trace-line bypass-rail" d="M 925 195 L 925 278" vector-effect="non-scaling-stroke" marker-end="url(#arrow-idle)" />
+
+              <!-- Mythril to Merger -->
+              <path id="trace-5a-6" class="trace-line" d="M 180 465 L 180 486 L 830 486 L 830 467" vector-effect="non-scaling-stroke" marker-end="url(#arrow-idle)" />
+              <!-- Echidna to Merger -->
+              <path id="trace-5b-6" class="trace-line" d="M 530 465 L 530 486 L 830 486 L 830 467" vector-effect="non-scaling-stroke" marker-end="url(#arrow-idle)" />
+
+              <!-- Brute-Force Comparison Ghost Overlay Traces (visible when Compare ON) -->
+              <path id="bf-trace-5a" class="bf-trace" d="M 820 195 L 820 238 L 180 238 L 180 278" vector-effect="non-scaling-stroke" />
+              <path id="bf-trace-5b" class="bf-trace" d="M 820 195 L 820 238 L 530 238 L 530 278" vector-effect="non-scaling-stroke" />
+            </svg>
+
+            <!-- Pulse Layer (HTML circles positioned via SVG path length for crisp 1:1 roundness) -->
+            <div class="pulse-layer" id="pulseLayer"></div>
+
+            <!-- Saved Time Callout on Bypass Rail -->
+            <div class="rail-badge mono" id="bypassRailBadge">SAVED ~98% TIME</div>
+            <div class="rail-badge bf-badge mono" id="bfWasteBadge">BRUTE-FORCE: +23.4s WASTED</div>
+
+            <!-- NODE 1: SLITHER -->
+            <article class="pipe-node" id="node-slither" data-node="slither" style="left:2.5%; top:6%; width:21%; height:33%;">
+              <div class="node-head">
+                <span class="node-id mono">01 // SLITHER</span>
+                <span class="node-time mono" id="time-slither">--</span>
+              </div>
+              <div class="node-sub">Static AST / CFG</div>
+              <div class="node-body slither-body">
+                <div class="metric-row">
+                  <span class="metric-lbl">RAW ISSUES</span>
+                  <span class="metric-val mono" id="slither-raw">--</span>
+                </div>
+                <div class="sev-chips">
+                  <span class="sev-chip high mono" id="slither-h">H:-</span>
+                  <span class="sev-chip medium mono" id="slither-m">M:-</span>
+                  <span class="sev-chip low mono" id="slither-l">L:-</span>
+                </div>
+                <div class="scan-bar"><div class="scan-fill" id="slither-scan"></div></div>
+              </div>
+            </article>
+
+            <!-- NODE 2: FEATURE EXTRACTOR -->
+            <article class="pipe-node" id="node-features" data-node="features" style="left:27%; top:6%; width:22%; height:33%;">
+              <div class="node-head">
+                <span class="node-id mono">02 // FEATURES</span>
+                <span class="node-time mono" id="time-features">--</span>
+              </div>
+              <div class="node-sub">18-Feature Vector</div>
+              <div class="node-body features-body">
+                <div class="feature-matrix" id="featureMatrix" aria-label="18 Feature Matrix"></div>
+                <div class="feature-tags mono" id="featureTags">
+                  <span class="ftag muted">AWAITING VECTOR</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- NODE 3: ML RISK MODEL -->
+            <article class="pipe-node" id="node-ml" data-node="ml" style="left:52.5%; top:6%; width:21%; height:33%;">
+              <div class="node-head">
+                <span class="node-id mono">03 // ML RISK</span>
+                <span class="node-time mono" id="time-ml">--</span>
+              </div>
+              <div class="node-sub">RandomForest</div>
+              <div class="node-body ml-body">
+                <div class="gauge-wrap">
+                  <svg class="gauge-svg" viewBox="0 0 140 76">
+                    <!-- LOW <5 (0..30deg), MED 5-15 (30..90deg), HIGH >=15 (90..180deg) -->
+                    <path d="M 16 64 A 54 54 0 0 1 32 25" fill="none" stroke="#15803D" stroke-width="7" />
+                    <path d="M 34 23 A 54 54 0 0 1 82 11" fill="none" stroke="#D97706" stroke-width="7" />
+                    <path d="M 84 11 A 54 54 0 0 1 124 64" fill="none" stroke="#DC2626" stroke-width="7" />
+                    <g id="gaugeNeedle" transform="rotate(-90 70 64)">
+                      <line x1="70" y1="64" x2="70" y2="18" stroke="#141413" stroke-width="2" />
+                      <circle cx="70" cy="64" r="4" fill="#141413" />
+                    </g>
+                  </svg>
+                  <div class="gauge-readout">
+                    <span class="score-num mono" id="ml-score">0.0</span>
+                    <span class="tier-badge mono" id="ml-tier">IDLE</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- NODE 4: DECISION ENGINE -->
+            <article class="pipe-node" id="node-router" data-node="router" style="left:77%; top:6%; width:20.5%; height:33%;">
+              <div class="node-head">
+                <span class="node-id mono">04 // ROUTER</span>
+                <span class="node-time mono" id="time-router">GATE</span>
+              </div>
+              <div class="node-sub">Adaptive Switch</div>
+              <div class="node-body router-body">
+                <svg class="switch-svg" viewBox="0 0 160 66">
+                  <!-- Input terminal -->
+                  <circle cx="24" cy="33" r="4" fill="#141413" />
+                  <line x1="0" y1="33" x2="24" y2="33" stroke="#141413" stroke-width="2" />
+                  <!-- Output terminals -->
+                  <circle cx="122" cy="14" r="4" fill="#D8D5CD" id="term-bypass" />
+                  <text x="130" y="17" class="svg-lbl">BYPASS</text>
+                  <circle cx="122" cy="33" r="4" fill="#D8D5CD" id="term-target" />
+                  <text x="130" y="36" class="svg-lbl">TARGET</text>
+                  <circle cx="122" cy="52" r="4" fill="#D8D5CD" id="term-fork" />
+                  <text x="130" y="55" class="svg-lbl">FORK</text>
+                  <!-- Rotating switch arm -->
+                  <line id="switchArm" x1="24" y1="33" x2="118" y2="33" stroke="#9C9990" stroke-width="2.5" />
+                </svg>
+                <div class="router-state mono" id="router-state">STANDBY</div>
+              </div>
+            </article>
+
+            <!-- NODE 5A: MYTHRIL -->
+            <article class="pipe-node" id="node-mythril" data-node="mythril" style="left:2.5%; top:56%; width:31%; height:37%;">
+              <div class="node-head">
+                <span class="node-id mono">05A // MYTHRIL</span>
+                <span class="node-time mono" id="time-mythril">--</span>
+              </div>
+              <div class="node-sub">Symbolic Execution</div>
+              <div class="node-body mythril-body">
+                <svg class="sym-tree-svg" id="symTreeSvg" viewBox="0 0 180 78">
+                  <line x1="90" y1="12" x2="46" y2="40" class="tree-edge" />
+                  <line x1="90" y1="12" x2="134" y2="40" class="tree-edge" />
+                  <line x1="46" y1="40" x2="28" y2="66" class="tree-edge" />
+                  <line x1="134" y1="40" x2="104" y2="66" class="tree-edge" />
+                  <line x1="134" y1="40" x2="156" y2="66" class="tree-edge" />
+                  <circle cx="90" cy="12" r="5" class="tree-node" id="tn-1" />
+                  <circle cx="46" cy="40" r="5" class="tree-node" id="tn-2" />
+                  <circle cx="134" cy="40" r="5" class="tree-node" id="tn-3" />
+                  <circle cx="28" cy="66" r="5" class="tree-node" id="tn-4" />
+                  <circle cx="104" cy="66" r="5" class="tree-node" id="tn-5" />
+                  <circle cx="156" cy="66" r="5" class="tree-node" id="tn-6" />
+                </svg>
+                <div class="mythril-meta">
+                  <div class="meta-line">
+                    <span class="metric-lbl">SOLVER</span>
+                    <span class="mono val-badge" id="mythril-solver">IDLE</span>
+                  </div>
+                  <div class="meta-line">
+                    <span class="metric-lbl">PATHS</span>
+                    <span class="mono" id="mythril-paths">0 / 0</span>
+                  </div>
+                  <div class="swc-row mono" id="mythril-swc"></div>
+                </div>
+              </div>
+            </article>
+
+            <!-- NODE 5B: ECHIDNA -->
+            <article class="pipe-node" id="node-echidna" data-node="echidna" style="left:36.5%; top:56%; width:33%; height:37%;">
+              <div class="node-head">
+                <span class="node-id mono">05B // ECHIDNA</span>
+                <span class="node-time mono" id="time-echidna">--</span>
+              </div>
+              <div class="node-sub">Property Fuzzing</div>
+              <div class="node-body echidna-body">
+                <div class="echidna-top">
+                  <div class="fuzz-counter">
+                    <span class="metric-lbl">FUZZ TX</span>
+                    <span class="mono fuzz-num" id="echidna-tx">0 / 2,000</span>
+                  </div>
+                  <span class="led-pill mono" id="echidna-status">IDLE</span>
+                </div>
+                <svg class="sparkline-svg" viewBox="0 0 220 42">
+                  <polyline id="echidna-spark" fill="none" stroke="#1D4ED8" stroke-width="2" points="0,38 220,38" />
+                </svg>
+                <div class="echidna-ce mono" id="echidna-ce">AWAITING PROPERTY CHECK</div>
+              </div>
+            </article>
+
+            <!-- NODE 6: ISSUE MERGER & REPORT -->
+            <article class="pipe-node" id="node-merger" data-node="merger" style="left:73%; top:56%; width:24.5%; height:37%;">
+              <div class="node-head">
+                <span class="node-id mono">06 // MERGER</span>
+                <span class="node-time mono" id="time-merger">--</span>
+              </div>
+              <div class="node-sub">Dedup &amp; Report</div>
+              <div class="node-body merger-body">
+                <div class="dedup-funnel mono" id="merger-funnel">-- RAW -> -- UNIQUE</div>
+                <div class="verdict-box mono" id="merger-verdict">PENDING</div>
+                <div class="export-row">
+                  <button class="export-btn mono" id="btnExportJson" title="Preview JSON Report">JSON</button>
+                  <button class="export-btn mono" id="btnExportXlsx" title="Preview XLSX Matrix">XLSX</button>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- ZONE 3A: TELEMETRY & TIME-SAVED STRIP -->
+        <div class="telemetry-strip">
+          <div class="telemetry-bars">
+            <div class="strip-head">
+              <span class="panel-title">RUNTIME TELEMETRY // HYSCAV VS. BRUTE-FORCE</span>
+              <span class="saved-pill mono" id="savedBadge">0.0% COMPUTE SAVED</span>
+            </div>
+
+            <div class="bar-row">
+              <span class="bar-label mono">HySCAV</span>
+              <div class="bar-track" id="barHyscav">
+                <div class="bar-seg seg-slither" id="seg-hy-slither" style="width:0%"></div>
+                <div class="bar-seg seg-ml" id="seg-hy-ml" style="width:0%"></div>
+                <div class="bar-seg seg-mythril" id="seg-hy-mythril" style="width:0%"></div>
+                <div class="bar-seg seg-echidna" id="seg-hy-echidna" style="width:0%"></div>
+              </div>
+              <span class="bar-total mono" id="totalHyscav">0.00s</span>
+            </div>
+
+            <div class="bar-row">
+              <span class="bar-label mono">Brute-Force</span>
+              <div class="bar-track naive-track" id="barNaive">
+                <div class="bar-seg seg-slither" id="seg-na-slither" style="width:0%"></div>
+                <div class="bar-seg seg-mythril" id="seg-na-mythril" style="width:0%"></div>
+                <div class="bar-seg seg-echidna" id="seg-na-echidna" style="width:0%"></div>
+              </div>
+              <span class="bar-total mono" id="totalNaive">0.00s</span>
+            </div>
+
+            <div class="legend-row mono">
+              <span><i class="swatch seg-slither"></i>Slither</span>
+              <span><i class="swatch seg-ml"></i>ML Router</span>
+              <span><i class="swatch seg-mythril"></i>Mythril</span>
+              <span><i class="swatch seg-echidna"></i>Echidna</span>
+            </div>
+          </div>
+
+          <div class="findings-funnel">
+            <div class="strip-head">
+              <span class="panel-title">FINDINGS FUNNEL</span>
+            </div>
+            <div class="funnel-grid">
+              <div class="funnel-cell">
+                <span class="funnel-num mono" id="cnt-raw">0</span>
+                <span class="funnel-lbl">Raw Findings</span>
+              </div>
+              <span class="funnel-arrow mono">-&gt;</span>
+              <div class="funnel-cell">
+                <span class="funnel-num mono" id="cnt-dedup">0</span>
+                <span class="funnel-lbl">Deduplicated</span>
+              </div>
+              <span class="funnel-arrow mono">-&gt;</span>
+              <div class="funnel-cell">
+                <span class="funnel-num mono" id="cnt-confirmed">0</span>
+                <span class="funnel-lbl">Confirmed</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT 40%: CODE VIEWER + COLLAPSIBLE NODE INSPECTOR DRAWER -->
+      <aside class="right-zone">
+        <div class="code-panel">
+          <div class="panel-header">
+            <span class="panel-title mono" id="codeFilename">ProfessorDemo.sol</span>
+            <span class="code-sync-pill mono" id="codeSyncTag">READY // PRESS RUN OR SPACE</span>
+          </div>
+          <div class="code-viewer mono" id="codeViewer" tabindex="0"></div>
+        </div>
+
+        <div class="inspector-drawer" id="inspectorDrawer" hidden>
+          <div class="drawer-head">
+            <span class="panel-title mono" id="drawerTitle">NODE INSPECTOR</span>
+            <button class="drawer-close mono" id="btnCloseDrawer" title="Close (Esc)">CLOSE [X]</button>
+          </div>
+          <div class="drawer-body" id="drawerBody"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
